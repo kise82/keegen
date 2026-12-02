@@ -1,4 +1,17 @@
 #![no_std]
+
+pub mod consts {
+    use core::ops::Range;
+
+    pub const KEYFILE_LEN: usize = 128;
+
+    pub const KEY_LEN: usize = 9;
+    pub const KEY_BUF_LEN: usize = KEY_LEN.div_ceil(3) * 4;
+
+    pub const IV_RANGE: Range<usize> = 0..32;
+    pub const RESEED_RANGE: Range<usize> = 0..32;
+}
+
 use base64ct::{Base64, Encoding};
 use consts::*;
 use sha2::{Digest, Sha256};
@@ -76,16 +89,4 @@ pub fn check_key_format(key: &str) -> bool {
     }
 
     plus_count == 1 && other_count == 0 && upper && lower && digits
-}
-
-pub mod consts {
-    use core::ops::Range;
-
-    pub const KEYFILE_LEN: usize = 128;
-
-    pub const KEY_LEN: usize = 9;
-    pub const KEY_BUF_LEN: usize = KEY_LEN.div_ceil(3) * 4;
-
-    pub const IV_RANGE: Range<usize> = 0..32;
-    pub const RESEED_RANGE: Range<usize> = 0..32;
 }
