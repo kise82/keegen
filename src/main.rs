@@ -13,6 +13,9 @@ use zeroize::Zeroizing;
 #[derive(Parser)]
 pub struct Args {
     keyfile: PathBuf,
+
+    #[arg(short, long)]
+    long: bool,
 }
 
 fn main() {
@@ -57,15 +60,18 @@ fn main() {
         process::exit(1);
     }
 
-    let mut key = Zeroizing::new([0u8; KEY_BUF_LEN]);
+    let mut key = Zeroizing::new([0u8; BUF_LEN]);
 
-    keyfile.gen_key(seed.trim(), &mut key);
-    copy_key(&key);
+    keyfile.gen_key(seed.trim(), &mut key, args.long);
+    copy_key(&key, args.long);
 }
 
-fn copy_key(key_buf: &[u8; KEY_BUF_LEN]) {
-    let mut buf = Zeroizing::new([0u8; KEY_BUF_LEN.div_ceil(3) * 4]);
-    let encoded = Base64::encode(key_buf, &mut *buf)
-        .expect("Valid base64 length should be correctly calculated");
+fn copy_key(key_buf: &[u8; BUF_LEN], long: bool) {
+    let mut buf = Zeroizing::new([0u8; BUF_LEN.div_ceil(3) * 4]);
+    let encoded = Base64::encode(
+        &key_buf[..(if long { LONG_KEY_BUF_LEN } else { KEY_BUF_LEN })],
+        &mut *buf,
+    )
+    .expect("Valid base64 length should be correctly calculated");
     print!("\x1B]52;c;{}\x07", encoded);
 }

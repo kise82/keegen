@@ -6,7 +6,10 @@ pub mod consts {
     pub const KEYFILE_LEN: usize = 128;
 
     pub const KEY_LEN: usize = 9;
+    pub const LONG_KEY_LEN: usize = 12;
     pub const KEY_BUF_LEN: usize = KEY_LEN.div_ceil(3) * 4;
+    pub const LONG_KEY_BUF_LEN: usize = LONG_KEY_LEN.div_ceil(3) * 4;
+    pub const BUF_LEN: usize = LONG_KEY_BUF_LEN;
 
     pub const IV_RANGE: Range<usize> = 0..32;
     pub const RESEED_RANGE: Range<usize> = 0..32;
@@ -41,7 +44,7 @@ impl TryFrom<&[u8]> for Keyfile {
 }
 
 impl Keyfile {
-    pub fn gen_key<'a>(self, seed: &str, key_buf: &'a mut [u8; KEY_BUF_LEN]) -> &'a str {
+    pub fn gen_key<'a>(self, seed: &str, key_buf: &'a mut [u8; BUF_LEN], long: bool) -> &'a str {
         let mut hasher = Sha256::new_with_prefix(&self.0[IV_RANGE]);
 
         for part in seed.split_ascii_whitespace() {
@@ -51,8 +54,11 @@ impl Keyfile {
         loop {
             let hash = hasher.clone().finalize();
 
-            let key = Base64::encode(&hash[..KEY_LEN], key_buf)
-                .expect("Valid base64 length should be guaranteed by `consts::KEY_LEN`");
+            let key = Base64::encode(
+                &hash[..(if long { LONG_KEY_LEN } else { KEY_LEN })],
+                key_buf,
+            )
+            .expect("Valid base64 length should be guaranteed by `consts::(LONG_)KEY_LEN`");
 
             // NOTE Due to inability to `zeroize` the hasher, fuzz it further
             hasher.update(&hash[RESEED_RANGE]);
@@ -63,12 +69,16 @@ impl Keyfile {
         }
 
         // SAFETY It's a base64 string, therefore valid UTF-8
-        unsafe { str::from_utf8_unchecked(&key_buf[..]) }
+        unsafe {
+            str::from_utf8_unchecked(
+                &key_buf[..(if long { LONG_KEY_BUF_LEN } else { KEY_BUF_LEN })],
+            )
+        }
     }
 }
 
 pub fn check_key_format(key: &str) -> bool {
-    if key.len() != KEY_BUF_LEN {
+    if key.len() != KEY_BUF_LEN && key.len() != LONG_KEY_BUF_LEN {
         return false;
     }
 
