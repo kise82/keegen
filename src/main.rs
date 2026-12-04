@@ -12,9 +12,11 @@ use zeroize::Zeroizing;
 
 #[derive(Parser)]
 pub struct Args {
+    /// Path of the Keyfile
     keyfile: PathBuf,
 
     #[arg(short, long)]
+    /// Whether to generate a 90-bits password
     long: bool,
 }
 
