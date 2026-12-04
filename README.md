@@ -8,10 +8,11 @@ By owning a **private** 128 bytes file (`Keyfile`) and inputting a string (`seed
 ## Security
 > [!CAUTION]
 > I have ABSOLUTELY **NO** training, formal or informal, on cryptography or cryptanalysis.
+>
 > **I, myself, personally** use this tool relying on a few amateurish premises:
 > - The randomness of Keyfiles.
 > - The resilience of the SHA-256 algorithm.
-> - The 66-bits complexity of generated passwords.
+> - The 66-bits complexity of (short) passwords and the 90-bits complexity of long ones.
 >
 > Again, **no cryptanalysis countermeasure is guaranteed**.
 
