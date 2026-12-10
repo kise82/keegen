@@ -66,7 +66,9 @@ fn main() {
 
     if io::stdout().is_terminal() {
         clipboard::copy(key);
-        println!("Copied!");
+        if io::stdin().is_terminal() {
+            println!("Copied!");
+        }
     } else {
         print!("{key}");
     }
