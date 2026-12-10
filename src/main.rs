@@ -5,7 +5,6 @@ use std::{
     process,
 };
 
-use base64ct::{Base64, Encoding};
 use clap::Parser;
 use keegen::{Keyfile, KeyfileError, consts::*};
 use zeroize::Zeroizing;
@@ -64,16 +63,20 @@ fn main() {
 
     let mut key = Zeroizing::new([0u8; BUF_LEN]);
 
-    keyfile.gen_key(seed.trim(), &mut key, args.long);
-    copy_key(&key, args.long);
+    clipboard::copy(keyfile.gen_key(seed.trim(), &mut key, args.long));
 }
 
-fn copy_key(key_buf: &[u8; BUF_LEN], long: bool) {
-    let mut buf = Zeroizing::new([0u8; BUF_LEN.div_ceil(3) * 4]);
-    let encoded = Base64::encode(
-        &key_buf[..(if long { LONG_KEY_BUF_LEN } else { KEY_BUF_LEN })],
-        &mut *buf,
-    )
-    .expect("Valid base64 length should be correctly calculated");
-    print!("\x1B]52;c;{}\x07", encoded);
+mod clipboard {
+    use base64ct::{Base64, Encoding};
+    use zeroize::Zeroizing;
+
+    extern crate alloc;
+
+    pub fn copy(text: &str) {
+        use alloc::vec;
+
+        let mut buffer = Zeroizing::new(vec![0u8; text.len().div_ceil(3) * 4]);
+        let encoded = Base64::encode(text.as_bytes(), &mut buffer).unwrap();
+        print!("\x1B]52;c;{}\x07", encoded);
+    }
 }
