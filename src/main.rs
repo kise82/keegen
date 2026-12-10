@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    io::{self, BufRead, Read},
+    io::{self, BufRead, IsTerminal, Read},
     path::PathBuf,
     process,
 };
@@ -62,8 +62,14 @@ fn main() {
     }
 
     let mut key = Zeroizing::new([0u8; BUF_LEN]);
+    let key = keyfile.gen_key(seed.trim(), &mut key, args.long);
 
-    clipboard::copy(keyfile.gen_key(seed.trim(), &mut key, args.long));
+    if io::stdout().is_terminal() {
+        clipboard::copy(key);
+        println!("Copied!");
+    } else {
+        print!("{key}");
+    }
 }
 
 mod clipboard {
