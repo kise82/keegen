@@ -11,6 +11,9 @@ pub mod consts {
     pub const LONG_KEY_BUF_LEN: usize = LONG_KEY_LEN.div_ceil(3) * 4;
     pub const BUF_LEN: usize = LONG_KEY_BUF_LEN;
 
+    pub const KEY_RANGE: Range<usize> = 0..KEY_LEN;
+    pub const LONG_KEY_RANGE: Range<usize> = (32 - LONG_KEY_LEN)..32;
+
     pub const IV_RANGE: Range<usize> = 0..32;
     pub const RESEED_RANGE: Range<usize> = 0..32;
 }
@@ -55,10 +58,10 @@ impl Keyfile {
             let hash = hasher.clone().finalize();
 
             let key = Base64::encode(
-                &hash[..(if long { LONG_KEY_LEN } else { KEY_LEN })],
+                &hash[if long { LONG_KEY_RANGE } else { KEY_RANGE }],
                 key_buf,
             )
-            .expect("Valid base64 length should be guaranteed by `consts::(LONG_)KEY_LEN`");
+            .expect("Valid base64 length should be guaranteed by `consts::(LONG_)KEY_RANGE`");
 
             // NOTE Due to inability to `zeroize` the hasher, fuzz it further
             hasher.update(&hash[RESEED_RANGE]);
