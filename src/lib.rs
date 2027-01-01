@@ -1,27 +1,12 @@
 #![no_std]
 
-pub mod consts {
-    use core::ops::Range;
+extern crate alloc;
 
-    pub const KEYFILE_LEN: usize = 128;
-
-    pub const KEY_LEN: usize = 9;
-    pub const LONG_KEY_LEN: usize = 12;
-    pub const KEY_BUF_LEN: usize = KEY_LEN.div_ceil(3) * 4;
-    pub const LONG_KEY_BUF_LEN: usize = LONG_KEY_LEN.div_ceil(3) * 4;
-    pub const BUF_LEN: usize = LONG_KEY_BUF_LEN;
-
-    pub const KEY_RANGE: Range<usize> = 0..KEY_LEN;
-    pub const LONG_KEY_RANGE: Range<usize> = (32 - LONG_KEY_LEN)..32;
-
-    pub const IV_RANGE: Range<usize> = 0..32;
-    pub const RESEED_RANGE: Range<usize> = 0..32;
-}
-
-use base64ct::{Base64, Encoding};
+use alloc::string::String;
+use argon2::{Algorithm, Argon2, Error, Params, Version};
+use base64ct::{Base64, Encoding as _};
 use consts::*;
-use sha2::{Digest, Sha256};
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct Keyfile([u8; KEYFILE_LEN]);
@@ -47,41 +32,47 @@ impl TryFrom<&[u8]> for Keyfile {
 }
 
 impl Keyfile {
-    pub fn gen_key<'a>(self, seed: &str, key_buf: &'a mut [u8; BUF_LEN], long: bool) -> &'a str {
-        let mut hasher = Sha256::new_with_prefix(&self.0[IV_RANGE]);
+    fn pepper(&self) -> &[u8] {
+        &self.0[0..32]
+    }
 
-        for part in seed.split_ascii_whitespace() {
-            hasher.update(part);
-        }
+    pub fn gen_key<'a>(
+        self,
+        seed: &str,
+        key_buf: &'a mut [u8; LONG_KEY_LEN],
+        _long: bool,
+    ) -> Result<&'a str, Error> {
+        let hasher = Argon2::new_with_secret(
+            self.pepper(),
+            Algorithm::default(),
+            Version::default(),
+            Params::default(),
+        )?;
 
+        let seed: String = seed.trim().split_ascii_whitespace().collect();
+
+        let mut key = Zeroizing::new([0u8; LONG_KEY_LEN.div_ceil(4) * 3]);
+
+        let mut counter: u64 = 0;
         loop {
-            let hash = hasher.clone().finalize();
-
-            let key = Base64::encode(
-                &hash[if long { LONG_KEY_RANGE } else { KEY_RANGE }],
-                key_buf,
-            )
-            .expect("Valid base64 length should be guaranteed by `consts::(LONG_)KEY_RANGE`");
-
-            // NOTE Due to inability to `zeroize` the hasher, fuzz it further
-            hasher.update(&hash[RESEED_RANGE]);
+            hasher.hash_password_into(seed.as_bytes(), &counter.to_le_bytes(), &mut *key)?;
+            let key = Base64::encode(&*key, key_buf)
+                .expect("Base64 lengths should be correctly hardcoded");
 
             if check_key_format(key) {
                 break;
             }
+
+            counter += 1;
         }
 
-        // SAFETY It's a base64 string, therefore valid UTF-8
-        unsafe {
-            str::from_utf8_unchecked(
-                &key_buf[..(if long { LONG_KEY_BUF_LEN } else { KEY_BUF_LEN })],
-            )
-        }
+        // SAFETY `key_buf` holds a base64-encoded string, therefore valid ASCII
+        Ok(unsafe { str::from_utf8_unchecked(key_buf) })
     }
 }
 
 pub fn check_key_format(key: &str) -> bool {
-    if key.len() != KEY_BUF_LEN && key.len() != LONG_KEY_BUF_LEN {
+    if key.len() != KEY_LEN && key.len() != LONG_KEY_LEN {
         return false;
     }
 
@@ -102,4 +93,11 @@ pub fn check_key_format(key: &str) -> bool {
     }
 
     plus_count == 1 && other_count == 0 && upper && lower && digits
+}
+
+pub mod consts {
+    pub const KEYFILE_LEN: usize = 128;
+
+    pub const KEY_LEN: usize = 9usize.div_ceil(3) * 4;
+    pub const LONG_KEY_LEN: usize = 12usize.div_ceil(3) * 4;
 }

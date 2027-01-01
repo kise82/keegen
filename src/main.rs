@@ -61,8 +61,13 @@ fn main() {
         process::exit(1);
     }
 
-    let mut key = Zeroizing::new([0u8; BUF_LEN]);
-    let key = keyfile.gen_key(seed.trim(), &mut key, args.long);
+    let mut key = Zeroizing::new([0u8; LONG_KEY_LEN]);
+    let key = keyfile
+        .gen_key(seed.trim(), &mut key, args.long)
+        .unwrap_or_else(|e| {
+            println!("Error: {e}");
+            process::exit(1);
+        });
 
     if io::stdout().is_terminal() {
         clipboard::copy(key);
