@@ -40,7 +40,7 @@ impl Keyfile {
         self,
         seed: &str,
         key_buf: &'a mut [u8; LONG_KEY_LEN],
-        _long: bool,
+        long: bool,
     ) -> Result<&'a str, Error> {
         let hasher = Argon2::new_with_secret(
             self.pepper(),
@@ -51,13 +51,20 @@ impl Keyfile {
 
         let seed: String = seed.trim().split_ascii_whitespace().collect();
 
-        let mut key = Zeroizing::new([0u8; LONG_KEY_LEN.div_ceil(4) * 3]);
+        let mut key = Zeroizing::new([0u8; RAW_LONG_KEY_LEN]);
 
-        let mut counter: u64 = 0;
+        let mut counter: u64 = if long { 1 << 63 } else { 0 };
         loop {
-            hasher.hash_password_into(seed.as_bytes(), &counter.to_le_bytes(), &mut *key)?;
-            let key = Base64::encode(&*key, key_buf)
-                .expect("Base64 lengths should be correctly hardcoded");
+            hasher.hash_password_into(
+                seed.as_bytes(),
+                &counter.to_le_bytes(),
+                &mut (*key)[..(if long { RAW_LONG_KEY_LEN } else { RAW_KEY_LEN })],
+            )?;
+            let key = Base64::encode(
+                &(*key)[..(if long { RAW_LONG_KEY_LEN } else { RAW_KEY_LEN })],
+                key_buf,
+            )
+            .expect("Base64 lengths should be correctly hardcoded");
 
             if check_key_format(key) {
                 break;
@@ -67,7 +74,9 @@ impl Keyfile {
         }
 
         // SAFETY `key_buf` holds a base64-encoded string, therefore valid ASCII
-        Ok(unsafe { str::from_utf8_unchecked(key_buf) })
+        Ok(unsafe {
+            str::from_utf8_unchecked(&key_buf[..(if long { LONG_KEY_LEN } else { KEY_LEN })])
+        })
     }
 }
 
@@ -98,6 +107,9 @@ pub fn check_key_format(key: &str) -> bool {
 pub mod consts {
     pub const KEYFILE_LEN: usize = 128;
 
-    pub const KEY_LEN: usize = 9usize.div_ceil(3) * 4;
-    pub const LONG_KEY_LEN: usize = 12usize.div_ceil(3) * 4;
+    pub const RAW_KEY_LEN: usize = 9;
+    pub const RAW_LONG_KEY_LEN: usize = 12;
+
+    pub const KEY_LEN: usize = RAW_KEY_LEN.div_ceil(3) * 4;
+    pub const LONG_KEY_LEN: usize = RAW_LONG_KEY_LEN.div_ceil(3) * 4;
 }
